@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Image Metadata Extractor</title>
+    <style>
+      :root {
+        --bg: #f6f8fb;
+        --surface: #ffffff;
+        --surface-subtle: #f1f5f9;
+        --text: #0f172a;
+        --muted: #64748b;
+        --border: #e2e8f0;
+        --primary: #2563eb;
+        --primary-hover: #1d4ed8;
+        --primary-ring: rgba(37, 99, 235, 0.16);
+        --error-bg: #fef2f2;
+        --error-border: #fecaca;
+        --error-text: #b91c1c;
+        --radius: 14px;
+        --shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.12);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter,
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+        padding: 2rem 1rem 4rem;
+      }
+
+      .container {
+        max-width: 780px;
+        margin: 0 auto;
+      }
+
+      .header {
+        margin-bottom: 1.5rem;
+      }
+
+      .header h1 {
+        margin: 0 0 0.35rem;
+        font-size: 1.75rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .header p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.975rem;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 1.5rem;
+        margin-bottom: 1.5rem;
+      }
+
+      /* Dropzone */
+      .dropzone {
+        position: relative;
+        border: 2px dashed #cbd5e1;
+        border-radius: 12px;
+        background: #fafcff;
+        padding: 2rem 1.25rem;
+        text-align: center;
+        cursor: pointer;
+        transition:
+          border-color 0.15s ease,
+          background-color 0.15s ease,
+          box-shadow 0.15s ease;
+      }
+
+      .dropzone:hover,
+      .dropzone.dragover {
+        border-color: var(--primary);
+        background: #eff6ff;
+        box-shadow: 0 0 0 4px var(--primary-ring);
+      }
+
+      .dropzone input[type="file"] {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        width: 100%;
+        height: 100%;
+        cursor: pointer;
+      }
+
+      .dropzone-icon {
+        width: 44px;
+        height: 44px;
+        margin: 0 auto 0.75rem;
+        border-radius: 10px;
+        background: #eff6ff;
+        color: var(--primary);
+        display: grid;
+        place-items: center;
+        font-size: 1.25rem;
+        font-weight: 700;
+      }
+
+      .dropzone-title {
+        font-weight: 600;
+        font-size: 1rem;
+        margin: 0 0 0.25rem;
+      }
+
+      .dropzone-title span {
+        color: var(--primary);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+
+      .dropzone-hint {
+        margin: 0;
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+
+      /* Preview strip */
+      .preview-box {
+        display: none;
+        align-items: center;
+        gap: 1rem;
+        margin-top: 1rem;
+        padding: 0.85rem 1rem;
+        border-radius: 10px;
+        background: var(--surface-subtle);
+        border: 1px solid var(--border);
+      }
+
+      .preview-box.active {
+        display: flex;
+      }
+
+      .preview-box img {
+        width: 56px;
+        height: 56px;
+        object-fit: cover;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #fff;
+        flex-shrink: 0;
+      }
+
+      .preview-meta {
+        min-width: 0;
+        flex: 1;
+      }
+
+      .preview-name {
+        font-weight: 600;
+        font-size: 0.925rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .preview-size {
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      .clear-btn {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        border-radius: 8px;
+        padding: 0.4rem 0.65rem;
+        font-size: 0.8rem;
+        cursor: pointer;
+      }
+
+      .clear-btn:hover {
+        color: var(--text);
+        background: #fff;
+      }
+
+      /* Actions */
+      .actions {
+        margin-top: 1.25rem;
+        display: flex;
+        justify-content: flex-end;
+      }
+
+      .submit-btn {
+        background: var(--primary);
+        color: #fff;
+        border: none;
+        border-radius: 10px;
+        padding: 0.7rem 1.35rem;
+        font-size: 0.95rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition:
+          background-color 0.15s ease,
+          transform 0.05s ease;
+      }
+
+      .submit-btn:hover:not(:disabled) {
+        background: var(--primary-hover);
+      }
+
+      .submit-btn:active:not(:disabled) {
+        transform: translateY(1px);
+      }
+
+      .submit-btn:disabled {
+        opacity: 0.65;
+        cursor: not-allowed;
+      }
+
+      /* Error banner */
+      .alert-error {
+        background: var(--error-bg);
+        border: 1px solid var(--error-border);
+        color: var(--error-text);
+        border-radius: 12px;
+        padding: 0.9rem 1.1rem;
+        margin-bottom: 1.5rem;
+        font-size: 0.925rem;
+        font-weight: 500;
+      }
+
+      /* Results */
+      .results-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1rem;
+      }
+
+      .results-header h2 {
+        margin: 0;
+        font-size: 1.2rem;
+        font-weight: 700;
+      }
+
+      .copy-btn {
+        background: var(--surface-subtle);
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 8px;
+        padding: 0.42rem 0.75rem;
+        font-size: 0.825rem;
+        font-weight: 500;
+        cursor: pointer;
+      }
+
+      .copy-btn:hover {
+        background: #e2e8f0;
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+      }
+
+      table.meta-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9rem;
+      }
+
+      table.meta-table th,
+      table.meta-table td {
+        text-align: left;
+        padding: 0.65rem 0.9rem;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+        word-break: break-word;
+      }
+
+      table.meta-table tr:last-child th,
+      table.meta-table tr:last-child td {
+        border-bottom: none;
+      }
+
+      table.meta-table th {
+        width: 34%;
+        background: #f8fafc;
+        color: #334155;
+        font-weight: 600;
+      }
+
+      pre#raw-metadata {
+        margin: 0;
+        padding: 1rem;
+        border-radius: 10px;
+        background: #0f172a;
+        color: #f8fafc;
+        font-size: 0.85rem;
+        overflow-x: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      @media (max-width: 540px) {
+        body {
+          padding: 1.25rem 0.75rem 3rem;
+        }
+        .card {
+          padding: 1.15rem;
+        }
+        .actions .submit-btn {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header class="header">
+        <h1>Image Metadata Extractor</h1>
+        <p>Upload an image to inspect its embedded EXIF and file metadata.</p>
+      </header>
+
+      <section class="card">
+        <form id="upload-form" method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+
+          <div id="dropzone" class="dropzone">
+            <input
+              id="image-input"
+              type="file"
+              name="image"
+              accept="image/*"
+              required
+              aria-label="Choose an image file"
+            />
+            <div class="dropzone-icon" aria-hidden="true">+</div>
+            <p class="dropzone-title">
+              <span>Click to upload</span> or drag and drop an image
+            </p>
+            <p class="dropzone-hint">
+              Supports PNG, JPG, WEBP, GIF, and other image formats
+            </p>
+          </div>
+
+          <div id="preview-box" class="preview-box" aria-live="polite">
+            <img id="preview-img" alt="Selected image preview" />
+            <div class="preview-meta">
+              <div id="preview-name" class="preview-name"></div>
+              <div id="preview-size" class="preview-size"></div>
+            </div>
+            <button type="button" id="clear-btn" class="clear-btn">
+              Remove
+            </button>
+          </div>
+
+          <div class="actions">
+            <button type="submit" id="submit-btn" class="submit-btn">
+              Extract Metadata
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {% if error %}
+      <div class="alert-error" role="alert">{{ error }}</div>
+      {% endif %} {% if metadata %}
+      <section class="card">
+        <div class="results-header">
+          <h2>Extracted Metadata</h2>
+          <button type="button" id="copy-btn" class="copy-btn">Copy</button>
+        </div>
+
+        {% if metadata.items %}
+        <div class="table-wrap">
+          <table class="meta-table" id="metadata-table">
+            <tbody>
+              {% for key, value in metadata.items %}
+              <tr>
+                <th>{{ key }}</th>
+                <td>{{ value }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <pre id="raw-metadata">{{ metadata }}</pre>
+        {% endif %}
+      </section>
+      {% endif %}
+    </div>
+
+    <script>
+      const form = document.getElementById("upload-form");
+      const dropzone = document.getElementById("dropzone");
+      const input = document.getElementById("image-input");
+      const previewBox = document.getElementById("preview-box");
+      const previewImg = document.getElementById("preview-img");
+      const previewName = document.getElementById("preview-name");
+      const previewSize = document.getElementById("preview-size");
+      const clearBtn = document.getElementById("clear-btn");
+      const submitBtn = document.getElementById("submit-btn");
+      const copyBtn = document.getElementById("copy-btn");
+
+      function formatBytes(bytes) {
+        if (!bytes) return "0 B";
+        const units = ["B", "KB", "MB", "GB"];
+        const i = Math.min(
+          Math.floor(Math.log(bytes) / Math.log(1024)),
+          units.length - 1,
+        );
+        return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+      }
+
+      function updatePreview(file) {
+        if (!file) {
+          previewBox.classList.remove("active");
+          previewImg.removeAttribute("src");
+          previewName.textContent = "";
+          previewSize.textContent = "";
+          return;
+        }
+        previewName.textContent = file.name;
+        previewSize.textContent = formatBytes(file.size);
+        previewBox.classList.add("active");
+
+        if (file.type.startsWith("image/")) {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            previewImg.src = e.target.result;
+          };
+          reader.readAsDataURL(file);
+        } else {
+          previewImg.removeAttribute("src");
+        }
+      }
+
+      input.addEventListener("change", () => {
+        updatePreview(input.files[0] || null);
+      });
+
+      ["dragenter", "dragover"].forEach((eventName) => {
+        dropzone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          dropzone.classList.add("dragover");
+        });
+      });
+
+      ["dragleave", "drop"].forEach((eventName) => {
+        dropzone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          dropzone.classList.remove("dragover");
+        });
+      });
+
+      dropzone.addEventListener("drop", (e) => {
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          input.files = e.dataTransfer.files;
+          updatePreview(input.files[0]);
+        }
+      });
+
+      clearBtn.addEventListener("click", () => {
+        input.value = "";
+        updatePreview(null);
+      });
+
+      form.addEventListener("submit", () => {
+        if (input.files && input.files.length > 0) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = "Extracting...";
+        }
+      });
+
+      if (copyBtn) {
+        copyBtn.addEventListener("click", async () => {
+          const table = document.getElementById("metadata-table");
+          const raw = document.getElementById("raw-metadata");
+          let textToCopy = "";
+
+          if (table) {
+            const rows = [...table.querySelectorAll("tr")];
+            textToCopy = rows
+              .map((row) => {
+                const cells = row.querySelectorAll("th, td");
+                return `${cells[0].innerText}: ${cells[1].innerText}`;
+              })
+              .join("\n");
+          } else if (raw) {
+            textToCopy = raw.innerText;
+          }
+
+          if (!textToCopy) return;
+          try {
+            await navigator.clipboard.writeText(textToCopy);
+            const original = copyBtn.textContent;
+            copyBtn.textContent = "Copied!";
+            setTimeout(() => (copyBtn.textContent = original), 1500);
+          } catch {
+            copyBtn.textContent = "Copy failed";
+          }
+        });
+      }
+    </script>
+  </body>
+</html>
